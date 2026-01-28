@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trò chơi Hóa Học: Ghép đôi Alcohol</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            background-color: #fdfbf7; /* Màu kem nhạt dịu mắt */
+        }
+        
+        .card {
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            user-select: none;
+            min-height: 90px;
+        }
+
+        .card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        /* Hiệu ứng khi đang chọn */
+        .card.selecting {
+            border: 2px dashed #6366f1; /* Màu tím nhạt */
+            transform: scale(0.98);
+        }
+
+        /* Animation rung khi sai */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+        .shake {
+            animation: shake 0.4s ease-in-out;
+            border-color: #ef4444 !important; /* Đỏ */
+        }
+
+        /* Nút chỉnh âm lượng */
+        .volume-control {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 50;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Audio Element (Nhạc nền: Gymnopedie No 1 - Relaxing Piano) -->
+    <audio id="bg-music" loop>
+        <source src="https://upload.wikimedia.org/wikipedia/commons/3/35/Gymnopedie_No_1.ogg" type="audio/ogg">
+    </audio>
+
+    <!-- Screen 1: Nhập thông tin -->
+    <div id="screen-login" class="flex-1 flex items-center justify-center p-4">
+        <div class="bg-white p-8 rounded-3xl shadow-xl w-full max-w-md text-center border border-gray-100">
+            <div class="mb-6">
+                <span class="text-5xl">🧪</span>
+            </div>
+            <h1 class="text-3xl font-bold text-gray-800 mb-2">Thử Tài Alcohol</h1>
+            <p class="text-gray-500 mb-8">Ghép các thẻ kiến thức hóa học tương ứng</p>
+
+            <div class="space-y-4 text-left">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-600 mb-1">Họ tên học sinh</label>
+                    <input type="text" id="input-name" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-200 focus:ring-2 focus:ring-indigo-400 outline-none transition" placeholder="Nhập tên của bạn...">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-600 mb-1">Lớp</label>
+                    <input type="text" id="input-class" class="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-200 focus:ring-2 focus:ring-indigo-400 outline-none transition" placeholder="VD: 11A2">
+                </div>
+                <button onclick="startGame()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl shadow-lg transform hover:-translate-y-1 transition-all mt-4">
+                    Bắt đầu làm bài 🎵
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Screen 2: Màn hình chơi game -->
+    <div id="screen-game" class="hidden container mx-auto px-4 py-6 max-w-6xl">
+        <!-- Header thông tin -->
+        <header class="flex flex-col md:flex-row justify-between items-center bg-white p-4 rounded-2xl shadow-sm mb-6 border border-gray-100">
+            <div class="flex items-center gap-4 mb-4 md:mb-0">
+                <div class="bg-indigo-50 px-4 py-2 rounded-lg">
+                    <span class="text-gray-500 text-xs uppercase tracking-wider font-bold">Học sinh</span>
+                    <div class="font-bold text-indigo-700 text-lg" id="display-name">...</div>
+                </div>
+                <div class="bg-indigo-50 px-4 py-2 rounded-lg">
+                    <span class="text-gray-500 text-xs uppercase tracking-wider font-bold">Lớp</span>
+                    <div class="font-bold text-indigo-700 text-lg" id="display-class">...</div>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-6">
+                <div class="text-center">
+                    <span class="text-gray-400 text-xs font-bold uppercase">Thời gian</span>
+                    <div class="font-mono text-2xl font-bold text-gray-700" id="timer">00:00</div>
+                </div>
+                <div class="text-center">
+                    <span class="text-gray-400 text-xs font-bold uppercase">Điểm dự kiến</span>
+                    <div class="font-mono text-2xl font-bold text-green-600" id="current-score">0</div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Khu vực chơi -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+            <!-- Cột trái: Câu hỏi -->
+            <div class="space-y-3">
+                <h3 class="text-center text-gray-400 font-bold text-sm uppercase mb-2">Thông tin / Câu hỏi</h3>
+                <div id="col-left" class="space-y-3"></div>
+            </div>
+
+            <!-- Cột phải: Đáp án -->
+            <div class="space-y-3">
+                <h3 class="text-center text-gray-400 font-bold text-sm uppercase mb-2">Đáp án</h3>
+                <div id="col-right" class="space-y-3"></div>
+            </div>
+        </div>
+
+        <!-- Nút kiểm tra -->
+        <div class="flex justify-center pb-20">
+            <button onclick="checkResult()" class="bg-gradient-to-r from-green-500 to-emerald-600 text-white text-xl font-bold px-12 py-4 rounded-full shadow-xl hover:shadow-2xl hover:scale-105 transition-all transform">
+                ✨ KIỂM TRA KẾT QUẢ ✨
+            </button>
+        </div>
+    </div>
+
+    <!-- Screen 3: Kết quả -->
+    <div id="screen-result" class="hidden fixed inset-0 z-40 bg-black/50 flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-3xl shadow-2xl p-8 max-w-lg w-full text-center relative animate-bounce-in">
+            <div class="absolute -top-12 left-1/2 transform -translate-x-1/2 text-7xl">🏆</div>
+            <h2 class="text-3xl font-bold text-gray-800 mt-8 mb-2">Kết Quả Bài Làm</h2>
+            <p id="result-msg" class="text-gray-600 mb-6">Bạn đã hoàn thành bài tập!</p>
+            
+            <div class="bg-gray-50 rounded-2xl p-6 mb-6 grid grid-cols-2 gap-4">
+                <div>
+                    <p class="text-sm text-gray-500">Tổng điểm</p>
+                    <p class="text-4xl font-bold text-indigo-600" id="final-score">0</p>
+                </div>
+                <div>
+                    <p class="text-sm text-gray-500">Thời gian</p>
+                    <p class="text-4xl font-bold text-orange-500" id="final-time">00:00</p>
+                </div>
+            </div>
+            
+            <button onclick="location.reload()" class="bg-gray-800 text-white font-bold py-3 px-8 rounded-xl hover:bg-black transition w-full">
+                Làm lại bài mới
+            </button>
+        </div>
+    </div>
+
+    <!-- Nút điều khiển nhạc -->
+    <button onclick="toggleMusic()" class="volume-control bg-white p-3 rounded-full shadow-lg hover:bg-gray-100 transition text-gray-600">
+        <span id="music-icon">🔊</span>
+    </button>
+
+    <script>
+        // --- DỮ LIỆU ---
+        const data = [
+            { id: 1, left: "Alcohol là những hợp chất hữu cơ trong phân tử có", right: "nhóm hydroxy (-OH) liên kết trực tiếp với nguyên tử carbon no" },
+            { id: 2, left: "Alcohol no đơn chức mạch hở có công thức chung", right: "CnH2n+1OH (n ≥ 1, nguyên)" },
+            { id: 3, left: "CH2OHCH2OH là .......alcohol", right: "poly" },
+            { id: 4, left: "Bậc của CH3CH2OH", right: "bậc 1" },
+            { id: 5, left: "CH3CH2OH là Alcohol", right: "đơn chức" },
+            { id: 6, left: "C3H7OH có số đồng phân là", right: "2" },
+            { id: 7, left: "CH3- CH(CH3)CH2OH có tên là", right: "2-methylpropan- 1- ol" }
+        ];
+
+        // Bảng màu Pastel cho các cặp (7 màu khác nhau)
+        const palette = [
+            { bg: '#fee2e2', border: '#fca5a5' }, // Red
+            { bg: '#ffedd5', border: '#fdba74' }, // Orange
+            { bg: '#fef3c7', border: '#fcd34d' }, // Amber
+            { bg: '#dcfce7', border: '#86efac' }, // Green
+            { bg: '#dbeafe', border: '#93c5fd' }, // Blue
+            { bg: '#e0e7ff', border: '#a5b4fc' }, // Indigo
+            { bg: '#f3e8ff', border: '#d8b4fe' }  // Purple
+        ];
+
+        let pairs = new Map(); // Map lưu trữ cặp: key là element, value là ID cặp
+        let selectedItem = null; // Element đang được chọn
+        let score = 0;
+        let startTime, timerInterval;
+        let isMusicPlaying = false;
+
+        // --- HỆ THỐNG ÂM THANH ---
+        const bgMusic = document.getElementById('bg-music');
+        bgMusic.volume = 0.3; // Nhạc nền nhỏ vừa phải
+
+        function toggleMusic() {
+            if (bgMusic.paused) {
+                bgMusic.play();
+                document.getElementById('music-icon').textContent = "🔊";
+            } else {
+                bgMusic.pause();
+                document.getElementById('music-icon').textContent = "🔇";
+            }
+        }
+
+        // Âm thanh Ting Ting (Sử dụng Web Audio API để không phụ thuộc file ngoài)
+        function playTingTing() {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            const ctx = new AudioContext();
+            
+            const t = ctx.currentTime;
+            const oscillator = ctx.createOscillator();
+            const gainNode = ctx.createGain();
+
+            oscillator.type = 'sine';
+            // Note cao vút vui tai (E6 -> C7)
+            oscillator.frequency.setValueAtTime(1318.51, t); 
+            oscillator.frequency.exponentialRampToValueAtTime(2093.00, t + 0.1);
+
+            gainNode.gain.setValueAtTime(0.3, t);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, t + 0.8);
+
+            oscillator.connect(gainNode);
+            gainNode.connect(ctx.destination);
+            
+            oscillator.start(t);
+            oscillator.stop(t + 0.8);
+        }
+
+        function playErrorSound() {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            const ctx = new AudioContext();
+            const oscillator = ctx.createOscillator();
+            const gainNode = ctx.createGain();
+            
+            oscillator.type = 'triangle';
+            oscillator.frequency.setValueAtTime(150, ctx.currentTime);
+            oscillator.frequency.linearRampToValueAtTime(100, ctx.currentTime + 0.2);
+            
+            gainNode.gain.setValueAtTime(0.2, ctx.currentTime);
+            gainNode.gain.linearRampToValueAtTime(0.01, ctx.currentTime + 0.2);
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(ctx.destination);
+            oscillator.start();
+            oscillator.stop(ctx.currentTime + 0.2);
+        }
+
+        // --- LOGIC GAME ---
+
+        function shuffle(array) {
+            return array.sort(() => Math.random() - 0.5);
+        }
+
+        function startGame() {
+            const name = document.getElementById('input-name').value.trim();
+            const cls = document.getElementById('input-class').value.trim();
+
+            if (!name || !cls) {
+                alert("Vui lòng nhập đầy đủ thông tin!");
+                return;
+            }
+
+            // UI Transitions
+            document.getElementById('display-name').textContent = name;
+            document.getElementById('display-class').textContent = cls;
+            document.getElementById('screen-login').classList.add('hidden');
+            document.getElementById('screen-game').classList.remove('hidden');
+
+            // Bắt đầu nhạc
+            bgMusic.play().catch(e => console.log("Cần tương tác người dùng để phát nhạc"));
+            isMusicPlaying = true;
+
+            renderGame();
+            startTimer();
+        }
+
+        function startTimer() {
+            startTime = Date.now();
+            timerInterval = setInterval(() => {
+                const diff = Math.floor((Date.now() - startTime) / 1000);
+                const m = Math.floor(diff / 60).toString().padStart(2, '0');
+                const s = (diff % 60).toString().padStart(2, '0');
+                document.getElementById('timer').textContent = `${m}:${s}`;
+            }, 1000);
+        }
+
+        function renderGame() {
+            const leftData = shuffle([...data]);
+            const rightData = shuffle([...data]);
+
+            const colLeft = document.getElementById('col-left');
+            const colRight = document.getElementById('col-right');
+
+            leftData.forEach(item => {
+                const card = createCard(item.left, item.id, 'left');
+                colLeft.appendChild(card);
+            });
+
+            rightData.forEach(item => {
+                const card = createCard(item.right, item.id, 'right');
+                colRight.appendChild(card);
+            });
+        }
+
+        function createCard(text, id, side) {
+            const div = document.createElement('div');
+            div.className = "card bg-white border-2 border-gray-100 rounded-xl p-4 flex items-center justify-center cursor-pointer text-gray-700 font-medium text-center shadow-sm text-sm md:text-base";
+            div.innerHTML = text;
+            div.dataset.id = id;
+            div.dataset.side = side;
+            
+            div.onclick = () => handleCardClick(div);
+            return div;
+        }
+
+        function handleCardClick(card) {
+            // Nếu click vào thẻ đã chọn, bỏ chọn
+            if (card === selectedItem) {
+                card.classList.remove('selecting');
+                selectedItem = null;
+                return;
+            }
+
+            // Nếu chưa chọn thẻ nào
+            if (!selectedItem) {
+                // Nếu thẻ này đã có màu (đã ghép), cho phép chọn để sửa đổi (reset màu)
+                resetCardColor(card);
+                
+                selectedItem = card;
+                card.classList.add('selecting');
+                return;
+            }
+
+            // Nếu chọn thẻ cùng bên (cùng cột trái hoặc cùng cột phải) -> đổi lựa chọn
+            if (selectedItem.dataset.side === card.dataset.side) {
+                selectedItem.classList.remove('selecting');
+                selectedItem = card;
+                card.classList.add('selecting');
+                
+                // Nếu thẻ mới chọn đã có màu, reset nó
+                resetCardColor(card);
+                return;
+            }
+
+            // Nếu chọn 2 thẻ khác bên -> GHÉP CẶP
+            pairCards(selectedItem, card);
+        }
+
+        function pairCards(card1, card2) {
+            // Reset màu cũ nếu có
+            resetCardColor(card1);
+            resetCardColor(card2);
+
+            // Tìm màu chưa sử dụng (hoặc random nếu hết màu unique - nhưng ở đây data=7, palette=7 nên đủ)
+            // Đơn giản hóa: Chúng ta đếm số cặp hiện tại để lấy index màu
+            const currentPairCount = document.querySelectorAll('[data-pair-index]').length / 2;
+            // Logic tốt hơn: Gán 1 ID ngẫu nhiên cho cặp này để tham chiếu màu
+            // Ở đây mình dùng đếm để lấy màu tuần tự cho đẹp
+            
+            // Xóa selection
+            card1.classList.remove('selecting');
+            card2.classList.remove('selecting');
+            selectedItem = null;
+
+            // Gán thuộc tính cặp
+            const pairId = Date.now(); // Unique ID cho cặp này
+            card1.dataset.pairId = pairId;
+            card2.dataset.pairId = pairId;
+
+            // Xác định màu. Để màu không bị trùng lặp lộn xộn, ta tìm màu dựa trên số thứ tự
+            // Tìm một slot màu trống?
+            // Cách đơn giản: Duyệt qua mảng palette, màu nào chưa được dùng bởi thẻ nào thì lấy
+            let colorIndex = 0;
+            for(let i=0; i<palette.length; i++) {
+                // Kiểm tra xem màu i đã được dùng chưa
+                const isUsed = document.querySelector(`.card[data-color-index="${i}"]`);
+                if(!isUsed) {
+                    colorIndex = i;
+                    break;
+                }
+            }
+
+            applyColor(card1, colorIndex);
+            applyColor(card2, colorIndex);
+            
+            updateLiveScore();
+        }
+
+        function applyColor(card, index) {
+            const color = palette[index];
+            card.style.backgroundColor = color.bg;
+            card.style.borderColor = color.border;
+            card.dataset.colorIndex = index;
+        }
+
+        function resetCardColor(card) {
+            // Nếu thẻ này đang ghép với thẻ khác, phải reset cả thẻ kia
+            const pId = card.dataset.pairId;
+            if (pId) {
+                const partner = document.querySelector(`.card[data-pair-id="${pId}"]:not([data-side="${card.dataset.side}"])`); // Tìm thẻ kia không phải thẻ này (hacky but works based on pairId uniqueness usually)
+                // Cách an toàn hơn:
+                const allPaired = document.querySelectorAll(`.card[data-pair-id="${pId}"]`);
+                allPaired.forEach(c => {
+                    c.style.backgroundColor = '';
+                    c.style.borderColor = ''; // Sẽ về lại class css
+                    delete c.dataset.pairId;
+                    delete c.dataset.colorIndex;
+                    c.classList.remove('border-green-500', 'border-red-500'); // Xóa trạng thái đúng sai cũ
+                });
+            }
+        }
+
+        function updateLiveScore() {
+            // Chỉ đếm số cặp đã ghép, chưa tính đúng sai
+            const pairedCount = document.querySelectorAll('[data-pairId]').length / 2;
+            // Ở đây chưa tính điểm, chỉ cập nhật UI nếu cần
+        }
+
+        function checkResult() {
+            const allCards = document.querySelectorAll('.card');
+            const pairedCards = document.querySelectorAll('.card[data-pair-id]');
+
+            if (pairedCards.length < allCards.length) {
+                alert("Bạn chưa ghép hết tất cả các thẻ! Hãy ghép đủ màu trước khi kiểm tra.");
+                return;
+            }
+
+            let currentScore = 0;
+            let correctPairs = 0;
+            let totalPairsToCheck = data.length;
+
+            // Duyệt qua các cặp
+            // Chúng ta duyệt qua cột trái, xem nó ghép với ai
+            const leftCards = document.querySelectorAll('.card[data-side="left"]');
+            
+            leftCards.forEach(lCard => {
+                const pId = lCard.dataset.pairId;
+                const rCard = document.querySelector(`.card[data-side="right"][data-pair-id="${pId}"]`);
+
+                if (rCard) {
+                    // So sánh ID câu hỏi
+                    if (lCard.dataset.id === rCard.dataset.id) {
+                        currentScore += 1;
+                        correctPairs++;
+                    } else {
+                        currentScore -= 1;
+                        // Hiệu ứng sai
+                        lCard.classList.add('shake');
+                        rCard.classList.add('shake');
+                        setTimeout(() => {
+                            lCard.classList.remove('shake');
+                            rCard.classList.remove('shake');
+                        }, 500);
+                    }
+                }
+            });
+
+            score = currentScore;
+            document.getElementById('current-score').textContent = score;
+
+            if (correctPairs === totalPairsToCheck) {
+                playTingTing();
+                endGame(true);
+            } else {
+                playErrorSound();
+                alert(`Bạn chưa đúng hết. Điểm hiện tại: ${score}. Các cặp sai sẽ rung lên. Hãy thử lại!`);
+            }
+        }
+
+        function endGame(isSuccess) {
+            clearInterval(timerInterval);
+            document.getElementById('screen-result').classList.remove('hidden');
+            document.getElementById('final-score').textContent = score;
+            document.getElementById('final-time').textContent = document.getElementById('timer').textContent;
+            
+            if(isSuccess) {
+                document.getElementById('result-msg').textContent = "Xuất sắc! Bạn đã trả lời đúng tất cả.";
+                document.getElementById('result-msg').classList.add('text-green-600', 'font-bold');
+            }
+        }
+
+    </script>
+</body>
+</html>
